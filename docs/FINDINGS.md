@@ -1024,3 +1024,15 @@ ticks, 1 to 66 px), level 8's sword room after its scene (2 px left of the scene
   original's loop at 0823:07D1..0854, PRINCE.EXE 1.1). '+' (one more minute) never reached the game: the frontend took
   a key's character from SDL's key code, which is the unshifted one, so Shift and = gave '=' and the keypad's + gave
   nothing; sdl/keys.c applies Shift as a US keyboard's BIOS does (tests/keystest.c).
+- 2026-12-27 (issue 6): three quicksave / quickload bugs in source/shell.c and source/sound.c:
+  1. Time penalty: quick_do() subtracted a full minute unconditionally on every quickload, contradicting SDLPoP
+     (seg000.c) and SDLPoP2's own menu text ("up to one minute"). It now keeps actual elapsed time when between 0 and
+     1 minute, caps the penalty at 1 minute otherwise, and is lenient at 5 minutes or less (6 minutes crops to 5:00).
+  2. Enemy health bars (and live characters): quick_redraw() called drawn_room = 0; level_first_room(), which ran
+     switch_room() -> enter_room_chars(), rebuilding chars[] from the room records (resetting wounded enemies to full
+     HP and resurrecting dead ones) and drawing the room and hook_hp_bars() from those overwritten copies before
+     pop2_load(keep). quick_redraw() now redraws the room and HP bars straight from the loaded live state.
+  3. Background music: quick_do() called sound_stop_hook(-10000) to silence the audio device while keeping sound.c's
+     loaded channel timers (snd_ch[]), leaving the audio device silent until snd_ch[1] expired (or indefinitely for
+     looping music). sound_quick_sync() now silences the device and restarts the loaded state's active music channel
+     (and any looping digital sound) without altering sound.c's deterministic state.

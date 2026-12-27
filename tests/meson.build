@@ -14,6 +14,7 @@ testPrograms = {
   'ctltest'   : 'control() cases',
   'inputtest' : 'keyboard to controls',
   'settingstest' : 'SDLPoP2.ini (defaults = the game) and replays (record and play back headlessly)',
+  'quicktest' : 'quicksave / quickload regressions: time penalty, enemy HP bars, background music',
   'cheatstest' : 'SDLPoP2\'s own cheats: god mode against random play, every cheat through savestate round trips',
   'desctest'  : 'every room\'s description and every guard palette through a whole game in one run',
 }
@@ -74,6 +75,10 @@ if get_option('gameDir') != ''
   if not isWindows
   test('settingstest', testExecutables['settingstest'],
        args : [ get_option('gameDir'), meson.project_source_root() / 'SDLPoP2.ini' ],
+       timeout : 600,
+       suite : [ 'settings' ])
+  test('quicktest', testExecutables['quicktest'],
+       args : [ get_option('gameDir') ],
        timeout : 600,
        suite : [ 'settings' ])
   endif

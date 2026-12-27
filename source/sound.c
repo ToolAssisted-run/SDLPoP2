@@ -273,4 +273,22 @@ void ambient_sound(void)
 }
 /* 1611:02AC(DS:2B98) at the program's start */
 void sound_init_ambient(void) { memset(amb_state, 0, 2); memset(tiles0, 0, 6); amb_state[0] = sound_caps & 2; }
+/* after a quickload: bring the sound device in line with the loaded sound state without touching the model's
+ * channels or clock (replays and timing stay identical): silence the device, then restart the active music channel
+ * (MIDI, or PC speaker when there is no MIDI driver) if it still plays past this tick's start, and any looping
+ * digital sound */
+void sound_quick_sync(void)
+{
+	snd_load();
+	if (sound_stop_hook) sound_stop_hook(-10000);
+	if (!sound_start_hook) return;
+	int ch = (sound_caps & 2) ? 1 : 2;
+	int m = snd_ch[ch].id;
+	if (m >= 0 && m < NSND && snd_kind[m] == ch + 1 && snd_ch_left(ch) > 0
+	    && (ch == 1 || m == (int16_t)word_0884 || snd_len[m] == 0x7FFFFFFF))
+		sound_start_hook(m);
+	int d = snd_ch[0].id;
+	if (d >= 0 && d < NSND && snd_kind[d] == 1 && snd_len[d] == 0x7FFFFFFF && snd_ch_left(0) > 0)
+		sound_start_hook(d);
+}
 int snd_len_of(int n) { snd_load(); return n >= 0 && n < NSND ? (int)snd_len[n] : -1; }   /* tests */

@@ -43,9 +43,10 @@ const char *shell_exit_message(void);   /* the text the DOS program prints when 
 uint32_t shell_frame_count(void);
 /* quick save / load (not in the DOS game; the SDL frontend's F6 / F9): a request, carried out at the start of the next
  * game tick while playing (ignored in the other modes); the core's whole state (pop2_save) in memory, one slot. After a
- * load the screen is drawn afresh (the level's images first when it is another level, the colours as they were saved)
- * and the sound device silenced; a load costs one minute of game time once the clock runs (SDLPoP's penalty; off with
- * SDLPoP2.ini's enable_quicksave_penalty = false). */
+ * load the screen is drawn afresh from the loaded live state (the colours as they were saved) and the sound device is
+ * synced to the loaded state's active music; once the clock runs, elapsed time under a minute is kept and otherwise up
+ * to one minute is deducted, lenient at 5 minutes or less (SDLPoP's penalty; off with SDLPoP2.ini's
+ * enable_quicksave_penalty = false). */
 void shell_quicksave(void);
 void shell_quickload(void);
 void shell_draw_state(const void *state);   /* (tools) a savestate drawn afresh into screen_buf / render_palette, as a quickload shows it */

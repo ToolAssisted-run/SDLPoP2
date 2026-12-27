@@ -46,10 +46,10 @@ for (;;) {                                  // once per video frame (VGA 70.086 
   DOS does; the tests set it elsewhere). `file_size / file_read / file_write_at / file_create` are weak.
 - Not in the DOS game (the SDL frontend's SDLPoP2.ini features): `shell_quicksave()` / `shell_quickload()` (F6 / F9)
   are requests carried out at the start of the next game tick while playing (`pop2_save` / `pop2_load` of the whole
-  state; after a load the level's images when it is another level, the first room's full redraw with its drawing state
-  effects dropped, the DAC as it was, the sound device silenced, and with `enable_quicksave_penalty` a minute of game
-  time less); the gameplay settings (`pop2_settings_game`, settings.h) are read at their original sites and are NULL
-  here unless a frontend installs them.
+  state; after a load the screen is redrawn afresh from the loaded live state with its drawing state effects dropped,
+  the DAC as it was, the sound device synced to the loaded active music, and with `enable_quicksave_penalty` SDLPoP's
+  elapsed-time penalty up to one minute, lenient at 5 minutes or less); the gameplay settings (`pop2_settings_game`,
+  settings.h) are read at their original sites and are NULL here unless a frontend installs them.
 - `SHELL_TRACE=1` prints the shell's steps with their frame; `shell_tick_hook` (tests) is called at each tick's
   start (where the oracle's 169B:05E0 probe fires).
 

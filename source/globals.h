@@ -226,7 +226,7 @@ extern uint16_t word_0882, word_0884; extern uint8_t amb_state[2], sound_caps; e
 void sound_set_device(int caps, int midi_type);   /* the setup's device: DS:2085 (1 digital, 2 MIDI) and the MIDI type (sound.c) */
 extern int (*sound_query_hook)(int what, uint16_t res, int model); extern uint32_t (*sound_clock_hook)(void);
 void sound_stop_all(void); void sound_pass_done(void); int sound_on(void); int sound_digital(void); int music_playing(void); int music_toggle(void);
-void fall_scream_room(uint8_t room); int snd_ch_id(int k); int snd_ch_left(int k); extern int sound_phase, sound_pass_late; int level_end_effect_playing(void); void sound_init_ambient(void);
+void fall_scream_room(uint8_t room); int snd_ch_id(int k); int snd_ch_left(int k); extern int sound_phase, sound_pass_late; int level_end_effect_playing(void); void sound_init_ambient(void); void sound_quick_sync(void);
 /* the platform's side of the tick and the program flow (shell.c; the headless core links the same definitions, which
  * act only once shell_init has run) */
 void hook_draw(int whole); void hook_first_room(int stage); void hook_hp_bars(void); void hook_level_loaded(void);

@@ -578,7 +578,6 @@ void frame_wait(void);
 
 /* ---- quick save / load (not in the DOS game: the frontend's F6 / F9, SDLPoP2.ini enable_quicksave): the core's whole
  * state (pop2_save) at the start of a game tick, while playing ---- */
-extern void (*sound_stop_hook)(int n);   /* sound.c */
 static uint8_t *qs_buf, qs_dac[768]; static int qs_valid, qs_level, qs_request, qs_result;
 void shell_quicksave(void) { if (mode == SH_PLAY) qs_request = 1; }
 void shell_quickload(void) { if (mode == SH_PLAY) qs_request = 2; }
@@ -609,18 +608,26 @@ int shell_quick_import(const void *data, size_t size)
 	qs_level = level; qs_valid = 1;
 	return 1;
 }
-/* the loaded state on the screen: drawn as a level's first room is (169B:03AE: the room entered afresh with its
- * palette, the whole redraw, the hit points), then the opponent's hit points (0FB3:259C); the drawing's own state
+/* the loaded state on the screen: the level's piece table and base palette reset, the drawn room's description
+ * palette / offscreen background restored, then a whole redraw (169B:0430) and the hit points (0FB3:259C) drawn
+ * straight from the loaded live state (without re-entering the room from its room records); the drawing's own state
  * effects are dropped (the state is put back as loaded) */
 static void quick_redraw(void)
 {
+	if (!drawn_room) return;
 	static uint8_t *keep; if (!keep) keep = malloc(pop2_state_size());
 	pop2_save(keep);
-	pal_std16(); render_after_menu(level_kind);    /* 0FB3:293A, 1286:07CE: colours 0..31 */
-	for (int i = 0; i < 5; i++) chars[i].f26 = 0;  /* 0993:118C */
-	word_5cb6 = 1;                                 /* (not a scene's picture: the screen is erased and drawn) */
-	drawn_room = 0; level_first_room();
-	hook_hp_bars();
+	hook_level_loaded();
+	render_mob_box_reset();
+	memset(offscreen, 0, sizeof offscreen);
+	if (room_bg != 0) hook_room_enter(room_bg - 1);
+	render_erase_screen((const int16_t[4]){0, 0, 200, 320});
+	for (int i = 0; i < 5; i++) chars[i].f26 = (uint16_t)(chars[i].x ^ 1);   /* 0993:118C: draw every character onto the fresh room */
+	hook_draw(1);
+	if (word_5cdc == 0x258) {
+		render_erase_screen((const int16_t[4]){0xC1, 0, 200, 320});
+		if (word_5cda >= 0x78 || word_5cda % 12 <= 3) status_press_key();
+	} else hook_hp_bars();
 	pop2_load(keep);
 }
 static void quick_do(void)
@@ -633,32 +640,31 @@ static void quick_do(void)
 		return;
 	}
 	if (!qs_valid) { qs_result = -1; return; }
-	if (qs_level != (int8_t)word_32d8) load_level_ex(qs_level, 1);   /* the other level's images and palettes (its state is replaced next) */
+	int8_t old_016a = byte_016a; uint16_t old_min = minutes_left, old_ticks = clock_ticks;
 	pop2_load(qs_buf);
-	if (GAME_SETTING(enable_quicksave_penalty, 1) && byte_016a >= 0 && minutes_left != 0) {   /* a minute of game time less (SDLPoP's penalty) */
-		long tpm = GAME_SETTING(ticks_per_minute, 0x2CF), left = (long)(minutes_left - 1) * tpm + clock_ticks - tpm;
-		if (left < 1) left = 1;
-		minutes_left = (uint16_t)((left - 1) / tpm + 1); clock_ticks = (uint16_t)(left - (long)(minutes_left - 1) * tpm);
+	if (GAME_SETTING(enable_quicksave_penalty, 1) && byte_016a >= 0 && minutes_left != 0) {
+		/* SDLPoP's penalty (seg000.c): keep elapsed time when between 0 and 1 minute; otherwise subtract up to
+		 * one minute, lenient at 5 minutes or less (6 minutes crops to 5:00) */
+		long tpm = GAME_SETTING(ticks_per_minute, 0x2CF);
+		long elapsed = old_016a >= 0 && old_min != 0
+		             ? ((long)minutes_left - (long)old_min) * tpm + ((long)clock_ticks - (long)old_ticks) : -1;
+		if (elapsed >= 0 && elapsed < tpm) {
+			minutes_left = old_min; clock_ticks = old_ticks;
+		} else {
+			if (minutes_left == 6) { minutes_left = 5; clock_ticks = (uint16_t)tpm; }
+			else if (minutes_left > 5) minutes_left--;
+		}
 	}
-	if (sound_stop_hook) sound_stop_hook(-10000);   /* the sound device silenced (the game's own sound state is the loaded one) */
+	sound_quick_sync();
 	quick_redraw(); qs_result = 2;
 	memcpy(render_palette, qs_dac, sizeof qs_dac);
 }
 /* for tools (JaffarPlus's player): a savestate (pop2_save's) drawn afresh into screen_buf / render_palette, as a
- * quickload shows it (the level's images loaded first when it is another level's); after shell_init, between steps.
- * The core is left in that state. */
+ * quickload shows it; after shell_init, between steps. The core is left in that state. */
 void shell_draw_state(const void *state)
 {
-	static int images_level = -1;
 	pop2_load(state);
-	int lv = (int8_t)word_32d8;
-	if (lv != images_level) { load_level_ex(lv, 1); images_level = lv; pop2_load(state); }
 	quick_redraw();
-	/* the room's first drawing takes its characters from the room's records (where they were when they came in); the
-	 * frame after it, as the next tick's drawing, puts them where the state has them */
-	for (int i = 0; i < 5; i++) chars[i].f26 = 0;
-	hook_draw(0);
-	pop2_load(state);
 }
 static int play_loop(void)   /* 169B:0504 */
 {
